@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Живая картинка</title>
+<style>
+  :root{
+    --bg:#060b12;
+    --panel:rgba(12,22,36,.86);
+    --panel2:rgba(19,34,53,.78);
+    --line:rgba(255,255,255,.13);
+    --text:#f4f7fb;
+    --muted:#9fb2ca;
+    --gold:#ffd56a;
+    --blue:#65cfff;
+    --red:#ff6b7a;
+    --shadow:0 24px 80px rgba(0,0,0,.46);
+    --r:22px;
+  }
+  *{box-sizing:border-box}
+  html,body{
+    margin:0;
+    min-height:100%;
+    font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(circle at 18% 10%,rgba(101,207,255,.12),transparent 26%),
+      radial-gradient(circle at 80% 18%,rgba(255,213,106,.10),transparent 25%),
+      linear-gradient(180deg,#081423,#050912 76%);
+    overflow:hidden;
+  }
+  .app{height:100vh;display:grid;grid-template-rows:auto 1fr}
+  header{
+    z-index:10;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:14px;
+    padding:12px 14px;
+    border-bottom:1px solid var(--line);
+    background:rgba(5,10,18,.78);
+    backdrop-filter:blur(18px);
+  }
+  h1{margin:0;font-size:clamp(18px,2.1vw,29px);line-height:1.05;letter-spacing:-.035em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{margin-top:3px;color:var(--muted);font-size:12.8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .toolbar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+  button,.fileBtn,select{
+    position:relative;
+    overflow:hidden;
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:14px;
+    background:rgba(255,255,255,.07);
+    color:var(--text);
+    padding:10px 12px;
+    font:inherit;
+    font-size:13.5px;
+    font-weight:850;
+    cursor:pointer;
+    transition:.18s transform,.18s border-color,.18s color,.18s box-shadow,.18s background;
+    user-select:none;
+  }
+  button::before,.fileBtn::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    transform:scaleX(0);
+    transform-origin:left;
+    border-radius:inherit;
+    background:linear-gradient(135deg,var(--gold),#fff0a3);
+    transition:transform .22s ease;
+  }
+  button:hover,.fileBtn:hover,select:hover{
+    transform:translateY(-1px);
+    border-color:rgba(255,213,106,.45);
+    box-shadow:0 10px 26px rgba(0,0,0,.22);
+  }
+  button:hover::before,.fileBtn:hover::before,button:active::before,.fileBtn:active::before{transform:scaleX(1)}
+  button:hover,.fileBtn:hover{color:#06101b}
+  button.active{color:#06101b;background:linear-gradient(135deg,var(--gold),#fff0a3);border-color:rgba(255,213,106,.55)}
+  button.active::before{transform:scaleX(1)}
+  button.blue{color:#06101b;background:linear-gradient(135deg,var(--blue),#b9efff);border-color:rgba(101,207,255,.55)}
+  button.blue::before{background:linear-gradient(135deg,var(--blue),#b9efff)}
+  button.danger{color:#ffe5e9;background:rgba(255,107,122,.13);border-color:rgba(255,107,122,.34)}
+  button.danger::before{background:linear-gradient(135deg,#ff6b7a,#ffd1d7)}
+  button.danger:hover{color:#23070b}
+
+  .toolbar > button,.toolbar > .fileBtn{
+    width:104px;
+    min-height:42px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:0 10px;
+    flex:0 0 104px;
+  }
+  .toolbar select{height:42px}
+  .boxTitle{font-size:14px;letter-spacing:.01em}
+  aside select{height:42px;border-radius:14px}
+  .box{margin-bottom:10px}
+  #panelBtn,#fullBtn{display:none}
+  input[type=file]{display:none}
+  .workspace{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;padding:12px}
+  .workspace.panel-hidden{grid-template-columns:1fr}.workspace.panel-hidden aside{display:none}
+  .stage{
+    position:relative;
+    min-width:0;
+    min-height:0;
+    border:1px solid var(--line);
+    border-radius:var(--r);
+    overflow:hidden;
+    background:
+      linear-gradient(45deg,rgba(255,255,255,.03) 25%,transparent 25%),
+      linear-gradient(-45deg,rgba(255,255,255,.03) 25%,transparent 25%),
+      rgba(5,10,18,.42);
+    background-size:28px 28px;
+    box-shadow:var(--shadow);
+    display:grid;
+    place-items:center;
+  }
+  canvas{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:18px;background:#07111f;box-shadow:0 22px 72px rgba(0,0,0,.48);touch-action:none}
+  .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none;padding:24px}
+  .emptyCard{width:min(650px,92%);padding:28px;border-radius:26px;border:1px solid rgba(255,255,255,.14);background:rgba(5,10,18,.78);box-shadow:var(--shadow);backdrop-filter:blur(14px)}
+  .emptyCard b{display:block;font-size:clamp(23px,3vw,38px);letter-spacing:-.035em;margin-bottom:10px}.emptyCard span{color:var(--muted);line-height:1.48}
+  aside{min-width:0;overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:linear-gradient(180deg,var(--panel2),var(--panel));box-shadow:var(--shadow);backdrop-filter:blur(18px);padding:14px}
+  .box{padding:13px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.045);margin-bottom:11px}.box:last-child{margin-bottom:0}
+  .boxTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:950;margin-bottom:10px}
+  label{display:block;margin:10px 0 5px;font-size:12px;font-weight:850;color:#dce8f8}
+  input[type=range]{width:100%;accent-color:var(--gold)}
+  .mini,.hint{color:var(--muted);font-size:12.5px;line-height:1.45}
+  .counter{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:999px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.12);color:var(--gold);font-size:12px;font-weight:950;white-space:nowrap}
+  .split2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .status{position:absolute;left:14px;bottom:14px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+  .pill{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.13);background:rgba(5,11,19,.70);backdrop-filter:blur(12px);border-radius:999px;padding:7px 10px;color:#dbe8f8;font-size:12px;font-weight:850}
+  .toast{position:fixed;left:50%;bottom:18px;z-index:50;transform:translateX(-50%) translateY(18px);opacity:0;pointer-events:none;max-width:min(94vw,680px);text-align:center;padding:12px 16px;border-radius:16px;border:1px solid rgba(255,213,106,.38);background:rgba(5,11,19,.94);box-shadow:var(--shadow);transition:.22s;font-weight:850}.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .partList{display:grid;gap:7px;margin-top:8px;max-height:180px;overflow:auto;padding-right:2px}.partItem{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:8px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.09);font-size:12.5px;color:#dbe8f8}.partItem small{color:var(--muted)}.partItem button{padding:5px 8px;border-radius:10px;font-size:12px;color:#ffd8df;background:rgba(255,107,122,.12);border-color:rgba(255,107,122,.28)}
+  .warn{margin-top:8px;padding:9px 10px;border-radius:14px;border:1px solid rgba(255,213,106,.18);background:rgba(255,213,106,.065);color:#ffe9a8;font-size:12.5px;line-height:1.42}
+  @media(max-width:1040px){html,body{overflow:auto}.app{height:auto;min-height:100vh}header{align-items:flex-start;flex-direction:column}.toolbar{justify-content:flex-start}.workspace{grid-template-columns:1fr;min-height:820px}.stage{min-height:580px}aside{overflow:visible}}
+  @media(max-width:580px){header{padding:11px}.workspace{padding:8px;gap:8px}.stage,aside{border-radius:18px}.toolbar{width:100%}button,.fileBtn,select{width:100%;text-align:center}.stage{min-height:430px}.status{position:static;margin:8px;padding:0;pointer-events:auto}.split2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1>Оживление картинки</h1>
+      <div class="sub"></div>
+    </div>
+    <div class="toolbar">
+      <label class="fileBtn" for="file">Загрузить</label>
+      <input id="file" type="file" accept="image/*">
+      <button id="partBtn" class="active">Тело</button>
+      <button id="headBtn">Голова</button>
+      <button id="playBtn" class="blue">Старт</button>
+      <button id="previewBtn">Повтор</button>
+      <button id="exportBtn">Видео</button>
+      <button id="curtainBtn">Занавес</button>
+      <button id="panelBtn">Панель</button>
+      <button id="fullBtn">Экран</button>
+      <button id="clearBtn" class="danger">Сброс</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <section class="stage" id="stage">
+      <canvas id="canvas" width="1200" height="720"></canvas>
+      <div class="status">
+        <div id="toolStatus" class="pill"></div>
+        <div id="sizeStatus" class="pill"></div>
+        <div id="perfStatus" class="pill"></div>
+      </div>
+      <div id="empty" class="empty">
+        <div class="emptyCard">
+          <b>Загрузите изображение</b>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="box">
+        <div class="boxTitle">Слой персонажа <span class="counter"><span id="partCount">0</span> сл.</span></div>
+        <select id="kind" style="width:100%">
+          <option value="arm">Рука / нога</option>
+          <option value="head">Голова / лицо</option>
+          <option value="torso">Корпус / плечи</option>
+          <option value="cloth">Ткань / рукав / плащ</option>
+        </select>
+        <label>Толщина / радиус: <span id="widthVal">70</span></label>
+        <input id="partWidth" type="range" min="24" max="190" step="2" value="70">
+        <label>Покачивание: <span id="swingVal">7</span>°</label>
+        <input id="swing" type="range" min="0" max="24" step="1" value="7">
+        <label>Дыхание / микро‑сдвиг: <span id="bobVal">3</span> px</label>
+        <input id="bob" type="range" min="0" max="16" step="1" value="3">
+        <label>Скорость: <span id="speedVal">1.00</span></label>
+        <input id="speed" type="range" min="0.25" max="2.50" step="0.05" value="1.00">
+        <label>Сглаживание края: <span id="featherVal">10</span> px</label>
+        <input id="feather" type="range" min="2" max="22" step="1" value="10">
+      </div>
+
+      <div class="box">
+        <div class="boxTitle">Плавная камера <span class="counter" id="cameraInfo">0 → 10 сек</span></div>
+        <select id="cameraMode" style="width:100%">
+          <option value="off">Выключена — максимум FPS</option>
+          <option value="breath">Едва заметное дыхание кадра</option>
+          <option value="zoomOutCenter">Отдаление: центр близко → общая картинка</option>
+          <option value="zoomInCenter">Приближение: общая картинка → центр близко</option>
+          <option value="rightToCenter">Отдаление: правый бок → центр</option>
+          <option value="leftToCenter">Отдаление: левый бок → центр</option>
+          <option value="centerToRight">Приближение: центр → правый бок</option>
+          <option value="centerToLeft">Приближение: центр → левый бок</option>
+          <option value="focusToWide">Выбранная часть персонажа → общая картинка</option>
+          <option value="topToCenter">Верх кадра → центр</option>
+          <option value="bottomToCenter">Низ кадра → центр</option>
+          <option value="diagonalLeftRight">Диагональный проход слева → справа</option>
+          <option value="heroPush">Киноприближение к точке</option>
+          <option value="orbitSoft">Мягкий круговой объезд</option>
+        </select>
+        <div class="split2">
+          <div>
+            <label>Старт / близкий ракурс: <span id="nearVal">1.12</span>x</label>
+            <input id="nearZoom" type="range" min="1" max="2.20" step="0.01" value="1.12">
+          </div>
+          <div>
+            <label>Финиш / общий план: <span id="farVal">0.96</span>x</label>
+            <input id="farZoom" type="range" min="0.65" max="1.35" step="0.01" value="0.96">
+          </div>
+        </div>
+        <div class="split2">
+          <div>
+            <label>Точка ракурса X: <span id="focusXVal">50</span>%</label>
+            <input id="cameraFocusX" type="range" min="0" max="100" step="1" value="50">
+          </div>
+          <div>
+            <label>Точка ракурса Y: <span id="focusYVal">50</span>%</label>
+            <input id="cameraFocusY" type="range" min="0" max="100" step="1" value="50">
+          </div>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="boxTitle">Эффекты</div>
+        <select id="fxMode" style="width:100%">
+          <option value="none">Без эффекта</option>
+          <option value="flame">Лёгкое пламя</option>
+          <option value="fire">Огонь понизу кадра</option>
+          <option value="flameDust">Пламя + пыль</option>
+          <option value="fireDust">Огонь + ветер</option>
+          <option value="neonPulse">Неоновый импульс</option>
+          <option value="lightRain">Световой дождь</option>
+          <option value="goldDust">Золотые частицы</option>
+          <option value="aurora">Кинематографическая аура</option>
+          <option value="digitalGlitch">Цифровой глитч</option>
+        </select>
+        <label>Интенсивность: <span id="fxVal">0.55</span></label>
+        <input id="fxIntensity" type="range" min="0" max="1.4" step="0.05" value="0.55">
+      </div>
+
+      <div class="box">
+        <div class="boxTitle">Занавес</div>
+        <select id="curtainMode" style="width:100%">
+          <option value="diagonalTop">Диагональная кисть</option>
+          <option value="brush">Горизонтальная кисть</option>
+          <option value="wideBrush">Широкие мазки</option>
+          <option value="splitVertical">Две створки</option>
+          <option value="iris">Круговое закрытие</option>
+          <option value="blinds">Жалюзи</option>
+          <option value="pixelSweep">Пиксельная волна</option>
+          <option value="waveInk">Жидкая волна</option>
+        </select>
+        <label>Скорость замазывания: <span id="curtainSpeedVal">1.00</span></label>
+        <input id="curtainSpeed" type="range" min="0.65" max="1.65" step="0.05" value="1.00">
+      </div>
+
+      <div class="box">
+        <div class="boxTitle">Производительность</div>
+        <select id="fps" style="width:100%">
+          <option value="24">24 FPS — очень легко</option>
+          <option value="30" selected>30 FPS — оптимально</option>
+          <option value="60">60 FPS — если ПК тянет</option>
+        </select>
+        <label>Размер обработки: <span id="maxSideVal">1150</span> px</label>
+        <input id="maxSide" type="range" min="700" max="1500" step="50" value="1150">
+      </div>
+
+      <div class="box">
+        <div class="boxTitle">Добавленные части</div>
+        <div id="partList" class="partList"><div class="mini">Слоёв пока нет.</div></div>
+      </div>
+</aside>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const canvas = $("canvas");
+  const ctx = canvas.getContext("2d", { alpha:false, desynchronized:true });
+  const srcCanvas = document.createElement("canvas");
+  const srcCtx = srcCanvas.getContext("2d", { alpha:false, willReadFrequently:false });
+
+  const file = $("file");
+  const stage = $("stage");
+  const empty = $("empty");
+  const partBtn = $("partBtn");
+  const headBtn = $("headBtn");
+  const playBtn = $("playBtn");
+  const previewBtn = $("previewBtn");
+  const exportBtn = $("exportBtn");
+  const curtainBtn = $("curtainBtn");
+  const panelBtn = $("panelBtn");
+  const fullBtn = $("fullBtn");
+  const clearBtn = $("clearBtn");
+
+  const kind = $("kind");
+  const partWidth = $("partWidth");
+  const swing = $("swing");
+  const bob = $("bob");
+  const speed = $("speed");
+  const feather = $("feather");
+  const cameraMode = $("cameraMode");
+  const nearZoom = $("nearZoom");
+  const farZoom = $("farZoom");
+  const cameraFocusX = $("cameraFocusX");
+  const cameraFocusY = $("cameraFocusY");
+  const fxMode = $("fxMode");
+  const fxIntensity = $("fxIntensity");
+  const curtainMode = $("curtainMode");
+  const curtainSpeed = $("curtainSpeed");
+  const fps = $("fps");
+  const maxSide = $("maxSide");
+
+  const toolStatus = $("toolStatus");
+  const sizeStatus = $("sizeStatus");
+  const perfStatus = $("perfStatus");
+  const partCount = $("partCount");
+  const partList = $("partList");
+
+  const widthVal = $("widthVal");
+  const swingVal = $("swingVal");
+  const bobVal = $("bobVal");
+  const speedVal = $("speedVal");
+  const featherVal = $("featherVal");
+  const nearVal = $("nearVal");
+  const farVal = $("farVal");
+  const focusXVal = $("focusXVal");
+  const focusYVal = $("focusYVal");
+  const cameraInfo = $("cameraInfo");
+  const fxVal = $("fxVal");
+  const curtainSpeedVal = $("curtainSpeedVal");
+  const maxSideVal = $("maxSideVal");
+
+  let imageReady = false;
+  let imageName = "";
+  let tool = "part";
+  let parts = [];
+  let dragging = false;
+  let dragStart = null;
+  let dragNow = null;
+  let playing = false;
+  let raf = 0;
+  let lastDraw = 0;
+  let lastTime = 0;
+  let showGuides = true;
+  let recording = false;
+  let curtainRunning = false;
+  let curtainStart = 0;
+  let timelineRunning = false;
+  let timelineStart = 0;
+  let previewRunning = false;
+  let previewOldGuides = true;
+  const FINAL_DURATION = 10000;
+  const CURTAIN_START = 7600;
+
+  function toast(text){
+    const el = $("toast");
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+  function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
+  function deg(v){ return v * Math.PI / 180; }
+  function dist(a,b){ return Math.hypot(a.x-b.x,a.y-b.y); }
+  function smooth01(v){ return v*v*(3-2*v); }
+
+  function setTool(next){
+    tool = next;
+    partBtn.classList.toggle("active", tool === "part");
+    headBtn.classList.toggle("active", tool === "head");
+    toolStatus.textContent = "Инструмент: " + (tool === "head" ? "голова" : "руки/тело");
+    if(tool === "head") kind.value = "head";
+  }
+  partBtn.onclick = () => setTool("part");
+  headBtn.onclick = () => setTool("head");
+
+  function updateLabels(){
+    widthVal.textContent = partWidth.value;
+    swingVal.textContent = swing.value;
+    bobVal.textContent = bob.value;
+    speedVal.textContent = Number(speed.value).toFixed(2);
+    featherVal.textContent = feather.value;
+    nearVal.textContent = Number(nearZoom.value).toFixed(2);
+    farVal.textContent = Number(farZoom.value).toFixed(2);
+    focusXVal.textContent = cameraFocusX.value;
+    focusYVal.textContent = cameraFocusY.value;
+    cameraInfo.textContent = cameraSummary();
+    fxVal.textContent = Number(fxIntensity.value).toFixed(2);
+    curtainSpeedVal.textContent = Number(curtainSpeed.value).toFixed(2);
+    maxSideVal.textContent = maxSide.value;
+    partCount.textContent = parts.length;
+    perfStatus.textContent = "LITE+ · " + parts.length + " слоёв · " + fps.value + " FPS";
+  }
+
+  [kind,partWidth,swing,bob,speed,feather,cameraMode,nearZoom,farZoom,cameraFocusX,cameraFocusY,fxMode,fxIntensity,curtainMode,curtainSpeed,fps,maxSide].forEach(el => {
+    el.addEventListener("input", () => { updateLabels(); draw(performance.now(), false); });
+    el.addEventListener("change", () => { updateLabels(); draw(performance.now(), false); });
+  });
+
+  function loadImageFile(f){
+    if(!f) return;
+    if(!/^image\//.test(f.type || "")){
+      toast("Нужен файл изображения: JPG, PNG, WEBP.");
+      return;
+    }
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      try{
+        const limit = Number(maxSide.value) || 1150;
+        const ratio = Math.min(1, limit / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(2, Math.round(img.naturalWidth * ratio));
+        const h = Math.max(2, Math.round(img.naturalHeight * ratio));
+        canvas.width = w; canvas.height = h;
+        srcCanvas.width = w; srcCanvas.height = h;
+        srcCtx.setTransform(1,0,0,1,0,0);
+        srcCtx.clearRect(0,0,w,h);
+        srcCtx.imageSmoothingEnabled = true;
+        srcCtx.imageSmoothingQuality = "high";
+        srcCtx.drawImage(img,0,0,w,h);
+        parts = [];
+        imageReady = true;
+        imageName = f.name || "image";
+        empty.style.display = "none";
+        sizeStatus.textContent = imageName + " · " + w + "×" + h;
+        updateLabels();
+        renderPartList();
+        draw(performance.now(), false);
+        toast("Картинка загружена. Добавляйте голову, руки и нужные части тела.");
+      }catch(e){
+        console.error(e);
+        toast("Не удалось подготовить картинку.");
+      }finally{
+        URL.revokeObjectURL(url);
+        file.value = "";
+      }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); toast("Картинка не открылась. Попробуйте другой файл."); };
+    img.src = url;
+  }
+  file.addEventListener("change", e => loadImageFile(e.target.files && e.target.files[0]));
+
+  ["dragenter","dragover"].forEach(type => stage.addEventListener(type, ev => { ev.preventDefault(); stage.style.borderColor = "rgba(101,207,255,.75)"; }));
+  ["dragleave","drop"].forEach(type => stage.addEventListener(type, ev => { ev.preventDefault(); stage.style.borderColor = ""; }));
+  stage.addEventListener("drop", ev => loadImageFile(ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]));
+
+  function cameraSummary(){
+    const mode = cameraMode.value;
+    if(mode === "off") return "камера выкл.";
+    if(mode === "breath") return "лёгкое дыхание";
+    const nz = Number(nearZoom.value).toFixed(2);
+    const fz = Number(farZoom.value).toFixed(2);
+    const names = {
+      zoomOutCenter:"центр: близко → общий",
+      zoomInCenter:"центр: общий → близко",
+      rightToCenter:"правый бок → центр",
+      leftToCenter:"левый бок → центр",
+      centerToRight:"центр → правый бок",
+      centerToLeft:"центр → левый бок",
+      focusToWide:"часть → общий",
+      topToCenter:"верх → центр",
+      bottomToCenter:"низ → центр",
+      diagonalLeftRight:"диагональный проход",
+      heroPush:"кино-приближение",
+      orbitSoft:"круговой объезд"
+    };
+    return (names[mode] || "маршрут") + " · " + nz + "x → " + fz + "x";
+  }
+
+  function getUserFocusPoint(){
+    return {
+      x: canvas.width * Number(cameraFocusX.value) / 100,
+      y: canvas.height * Number(cameraFocusY.value) / 100
+    };
+  }
+
+  function getFocusPoint(){
+    const head = parts.find(p => p.kind === "head");
+    if(head) return {x:head.start.x, y:head.start.y};
+    if(parts[0]) return {x:parts[0].pivot.x, y:parts[0].pivot.y};
+    return {x:canvas.width * 0.5, y:canvas.height * 0.5};
+  }
+
+  function getCameraProgress(t){
+    const scene = clamp(t || 0, 0, FINAL_DURATION);
+    if(timelineRunning || recording || previewRunning) return smooth01(scene / FINAL_DURATION);
+    const time = (t || performance.now()) * .001;
+    return smooth01((Math.sin(time * .13 - Math.PI/2) + 1) / 2);
+  }
+
+  function cameraFrame(point, scale){
+    return {
+      scale,
+      tx: canvas.width * 0.5 - point.x * scale,
+      ty: canvas.height * 0.5 - point.y * scale,
+      point
+    };
+  }
+
+  function getCameraEndpoints(){
+    const mode = cameraMode.value;
+    const center = {x:canvas.width * .5, y:canvas.height * .5};
+    const right = {x:canvas.width * .74, y:canvas.height * .5};
+    const left = {x:canvas.width * .26, y:canvas.height * .5};
+    const top = {x:canvas.width * .5, y:canvas.height * .28};
+    const bottom = {x:canvas.width * .5, y:canvas.height * .72};
+    const diagA = {x:canvas.width * .28, y:canvas.height * .35};
+    const diagB = {x:canvas.width * .72, y:canvas.height * .62};
+    const userFocus = getUserFocusPoint();
+    const partFocus = getFocusPoint();
+    const nz = Number(nearZoom.value);
+    const fz = Number(farZoom.value);
+
+    if(mode === "zoomInCenter") return {start:cameraFrame(center, fz), end:cameraFrame(center, nz)};
+    if(mode === "rightToCenter") return {start:cameraFrame(right, nz), end:cameraFrame(center, fz)};
+    if(mode === "leftToCenter") return {start:cameraFrame(left, nz), end:cameraFrame(center, fz)};
+    if(mode === "centerToRight") return {start:cameraFrame(center, fz), end:cameraFrame(right, nz)};
+    if(mode === "centerToLeft") return {start:cameraFrame(center, fz), end:cameraFrame(left, nz)};
+    if(mode === "focusToWide") return {start:cameraFrame(partFocus, nz), end:cameraFrame(center, fz)};
+    if(mode === "topToCenter") return {start:cameraFrame(top, nz), end:cameraFrame(center, fz)};
+    if(mode === "bottomToCenter") return {start:cameraFrame(bottom, nz), end:cameraFrame(center, fz)};
+    if(mode === "diagonalLeftRight") return {start:cameraFrame(diagA, nz), end:cameraFrame(diagB, fz)};
+    if(mode === "heroPush") return {start:cameraFrame(center, fz), end:cameraFrame(userFocus, nz)};
+    if(mode === "zoomOutCenter") return {start:cameraFrame(userFocus, nz), end:cameraFrame(center, fz)};
+    return {start:cameraFrame(center, 1), end:cameraFrame(center, 1)};
+  }
+
+  function getCamera(t){
+    const mode = cameraMode.value;
+    if(mode === "off") return {scale:1, tx:0, ty:0};
+    const time = (t || performance.now()) * .001;
+    if(mode === "breath"){
+      const s = 1 + Math.sin(time*.38) * .012;
+      return {scale:s, tx:canvas.width*.5 - canvas.width*.5*s, ty:canvas.height*.5 - canvas.height*.5*s};
+    }
+    if(mode === "orbitSoft"){
+      const p = getCameraProgress(t);
+      const nz = Number(nearZoom.value);
+      const fz = Number(farZoom.value);
+      const s = fz + (nz - fz) * (.5 - .5 * Math.cos(Math.PI * p));
+      const r = Math.min(canvas.width, canvas.height) * .095;
+      const angle = -Math.PI * .75 + Math.PI * 1.5 * p;
+      const point = {
+        x: canvas.width * .5 + Math.cos(angle) * r,
+        y: canvas.height * .5 + Math.sin(angle) * r * .62
+      };
+      return cameraFrame(point, s);
+    }
+    const p = getCameraProgress(t);
+    const a = getCameraEndpoints().start;
+    const b = getCameraEndpoints().end;
+    return {
+      scale: a.scale + (b.scale - a.scale) * p,
+      tx: a.tx + (b.tx - a.tx) * p,
+      ty: a.ty + (b.ty - a.ty) * p
+    };
+  }
+
+  function screenToImage(ev){
+    const rect = canvas.getBoundingClientRect();
+    const x = (ev.clientX - rect.left) * canvas.width / rect.width;
+    const y = (ev.clientY - rect.top) * canvas.height / rect.height;
+    const cam = getCamera(lastTime || performance.now());
+    return {x:clamp((x - cam.tx)/cam.scale,0,canvas.width), y:clamp((y - cam.ty)/cam.scale,0,canvas.height)};
+  }
+
+  function capsulePath(c,x1,y1,x2,y2,r){
+    const a = Math.atan2(y2-y1,x2-x1);
+    const px = -Math.sin(a)*r, py = Math.cos(a)*r;
+    c.beginPath();
+    c.moveTo(x1+px,y1+py);
+    c.lineTo(x2+px,y2+py);
+    c.arc(x2,y2,r,a+Math.PI/2,a-Math.PI/2,true);
+    c.lineTo(x1-px,y1-py);
+    c.arc(x1,y1,r,a-Math.PI/2,a+Math.PI/2,true);
+    c.closePath();
+  }
+
+  function buildSoftMask(box, kindName, start, end, pathRadius, extraFeather){
+    const m = document.createElement("canvas");
+    m.width = box.w; m.height = box.h;
+    const mc = m.getContext("2d", {alpha:true});
+    const temp = document.createElement("canvas");
+    temp.width = box.w; temp.height = box.h;
+    const tc = temp.getContext("2d", {alpha:true});
+
+    tc.clearRect(0,0,box.w,box.h);
+    tc.fillStyle = "#fff";
+    if(kindName === "head"){
+      tc.beginPath();
+      tc.ellipse(start.x-box.x,start.y-box.y,box.rx,box.ry,0,0,Math.PI*2);
+      tc.fill();
+    }else{
+      capsulePath(tc,start.x-box.x,start.y-box.y,end.x-box.x,end.y-box.y,pathRadius);
+      tc.fill();
+    }
+
+    mc.clearRect(0,0,box.w,box.h);
+    mc.filter = `blur(${extraFeather}px)`;
+    mc.drawImage(temp,0,0);
+    mc.filter = "none";
+    return m;
+  }
+
+  function makeMaskedLayer(box, mask, sourceShiftX=0, sourceShiftY=0, blurPx=0){
+    const layer = document.createElement("canvas");
+    layer.width = box.w; layer.height = box.h;
+    const lc = layer.getContext("2d", {alpha:true});
+    if(blurPx > 0) lc.filter = `blur(${blurPx}px)`;
+    lc.drawImage(srcCanvas, box.x + sourceShiftX, box.y + sourceShiftY, box.w, box.h, 0, 0, box.w, box.h);
+    lc.filter = "none";
+    lc.globalCompositeOperation = "destination-in";
+    lc.drawImage(mask,0,0);
+    lc.globalCompositeOperation = "source-over";
+    return layer;
+  }
+
+  function makePart(start,end){
+    const k = tool === "head" ? "head" : kind.value;
+    const len = Math.max(8, dist(start,end));
+    const w = Number(partWidth.value);
+    const featherPx = Number(feather.value);
+    const pad = Math.ceil(w + featherPx * 3 + 24);
+    let box, pivot, angle = Math.atan2(end.y-start.y,end.x-start.x), r = Math.max(12, w/2);
+
+    if(k === "head"){
+      const rx = Math.max(18, len * 0.95);
+      const ry = Math.max(22, len * 1.08);
+      box = {
+        x:Math.floor(start.x - rx - pad*.35),
+        y:Math.floor(start.y - ry - pad*.35),
+        w:Math.ceil(rx*2 + pad*.7),
+        h:Math.ceil(ry*2 + pad*.7),
+        rx, ry
+      };
+      pivot = {x:start.x, y:start.y + ry * 0.42};
+    }else{
+      box = {
+        x:Math.floor(Math.min(start.x,end.x) - r - pad*.25),
+        y:Math.floor(Math.min(start.y,end.y) - r - pad*.25),
+        w:Math.ceil(Math.abs(end.x-start.x) + r*2 + pad*.5),
+        h:Math.ceil(Math.abs(end.y-start.y) + r*2 + pad*.5),
+        r
+      };
+      pivot = {x:start.x,y:start.y};
+    }
+
+    box.x = clamp(box.x,0,canvas.width-1);
+    box.y = clamp(box.y,0,canvas.height-1);
+    box.w = clamp(box.w,2,canvas.width-box.x);
+    box.h = clamp(box.h,2,canvas.height-box.y);
+
+    const mask = buildSoftMask(box, k, start, end, box.r || r, featherPx);
+
+    let healShiftX = 0, healShiftY = 0;
+    if(k === "head"){
+      healShiftY = Math.min(10, (box.ry || 20) * 0.18);
+    }else{
+      const invX = (start.x - end.x) / len;
+      const invY = (start.y - end.y) / len;
+      const shift = Math.min(14, Math.max(4, (box.r || 18) * 0.33));
+      healShiftX = invX * shift;
+      healShiftY = invY * shift;
+    }
+
+    const layer = makeMaskedLayer(box, mask, 0, 0, 0);
+    const heal = makeMaskedLayer(box, mask, healShiftX, healShiftY, Math.max(1.4, featherPx * 0.32));
+
+    return {
+      kind:k, layer, heal, box, start, end, pivot, angle,
+      mask, phase:Math.random()*Math.PI*2, created:Date.now()
+    };
+  }
+
+  canvas.addEventListener("pointerdown", ev => {
+    if(!imageReady){ toast("Сначала откройте картинку."); return; }
+    canvas.setPointerCapture(ev.pointerId);
+    dragging = true;
+    dragStart = screenToImage(ev);
+    dragNow = dragStart;
+    draw(performance.now(), false);
+  });
+  canvas.addEventListener("pointermove", ev => {
+    if(!dragging) return;
+    dragNow = screenToImage(ev);
+    draw(performance.now(), false);
+  });
+  canvas.addEventListener("pointerup", ev => {
+    if(!dragging) return;
+    dragging = false;
+    dragNow = screenToImage(ev);
+    const minLen = tool === "head" ? 12 : 18;
+    if(dist(dragStart,dragNow) < minLen){
+      toast(tool === "head" ? "Для головы потяните от центра головы к краю." : "Для руки потяните от сустава к кисти.");
+    }else{
+      parts.push(makePart(dragStart, dragNow));
+      toast(tool === "head" ? "Голова добавлена." : "Часть тела добавлена.");
+    }
+    dragStart = dragNow = null;
+    updateLabels(); renderPartList(); draw(performance.now(), false);
+    try{ canvas.releasePointerCapture(ev.pointerId); }catch(e){}
+  });
+
+  function partName(p){
+    return ({arm:"рука/нога",head:"голова",torso:"корпус",cloth:"ткань"}[p.kind] || "слой");
+  }
+  function renderPartList(){
+    if(!parts.length){ partList.innerHTML = '<div class="mini">Слоёв пока нет.</div>'; return; }
+    partList.innerHTML = parts.map((p,i) => {
+      return '<div class="partItem"><div><b>Слой '+(i+1)+': '+partName(p)+'</b><br><small>'+Math.round(p.box.w)+'×'+Math.round(p.box.h)+' px</small></div><button data-del="'+i+'">×</button></div>';
+    }).join("");
+    partList.querySelectorAll("button[data-del]").forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.del);
+        parts.splice(i,1);
+        updateLabels(); renderPartList(); draw(performance.now(), false);
+      };
+    });
+  }
+
+  function renderCameraGuide(){
+    if(!showGuides || recording || !imageReady) return;
+    const mode = cameraMode.value;
+    if(mode === "off" || mode === "breath") return;
+    const ep = getCameraEndpoints();
+    const start = ep.start, end = ep.end;
+    const sx = start.point.x * start.scale + start.tx;
+    const sy = start.point.y * start.scale + start.ty;
+    const ex = end.point.x * end.scale + end.tx;
+    const ey = end.point.y * end.scale + end.ty;
+
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.globalAlpha = .96;
+    ctx.lineWidth = Math.max(2, canvas.width/520);
+    ctx.setLineDash([10,8]);
+    ctx.strokeStyle = "rgba(101,207,255,.88)";
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    function dot(x,y,label,color){
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(x,y,7,0,Math.PI*2); ctx.fill();
+      ctx.font = "900 " + Math.max(12, canvas.width/72) + "px system-ui, Arial";
+      ctx.textBaseline = "middle";
+      const pad = 8;
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = "rgba(5,11,19,.76)";
+      ctx.fillRect(x+12, y-13, tw+pad*2, 26);
+      ctx.fillStyle = color;
+      ctx.fillText(label, x+12+pad, y);
+    }
+    dot(sx,sy,"СТАРТ 0с · " + start.scale.toFixed(2) + "x", "rgba(255,213,106,.95)");
+    dot(ex,ey,"ФИНИШ 10с · " + end.scale.toFixed(2) + "x", "rgba(101,207,255,.95)");
+
+    const nowP = getCameraProgress(lastTime || 0);
+    const nx = sx + (ex-sx)*nowP;
+    const ny = sy + (ey-sy)*nowP;
+    ctx.fillStyle = "rgba(255,255,255,.95)";
+    ctx.beginPath(); ctx.arc(nx,ny,4.5,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  function renderGuides(){
+    if(!showGuides || recording) return;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    const cam = getCamera(lastTime || performance.now());
+    ctx.setTransform(cam.scale,0,0,cam.scale,cam.tx,cam.ty);
+    for(const p of parts){
+      ctx.save();
+      ctx.lineWidth = Math.max(2,canvas.width/520);
+      ctx.strokeStyle = p.kind === "head" ? "rgba(101,207,255,.95)" : "rgba(255,213,106,.95)";
+      ctx.fillStyle = p.kind === "head" ? "rgba(101,207,255,.85)" : "rgba(255,213,106,.85)";
+      if(p.kind === "head"){
+        ctx.beginPath();
+        ctx.ellipse(p.start.x,p.start.y,p.box.rx,p.box.ry,0,0,Math.PI*2);
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.start.x,p.start.y,5,0,Math.PI*2); ctx.fill();
+      }else{
+        capsulePath(ctx,p.start.x,p.start.y,p.end.x,p.end.y,p.box.r);
+        ctx.stroke();
+        drawLine(ctx,p.start,p.end);
+      }
+      ctx.restore();
+    }
+    if(dragging && dragStart && dragNow){
+      ctx.strokeStyle = "rgba(101,207,255,.95)";
+      ctx.fillStyle = "rgba(101,207,255,.95)";
+      if(tool === "head"){
+        const r = dist(dragStart,dragNow);
+        ctx.beginPath(); ctx.ellipse(dragStart.x,dragStart.y,r,r*1.08,0,0,Math.PI*2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(dragStart.x,dragStart.y,5,0,Math.PI*2); ctx.fill();
+      }else{
+        const tempR = Number(partWidth.value)/2;
+        capsulePath(ctx,dragStart.x,dragStart.y,dragNow.x,dragNow.y,tempR);
+        ctx.stroke();
+        drawLine(ctx,dragStart,dragNow);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawLine(c,a,b){
+    const ang = Math.atan2(b.y-a.y,b.x-a.x);
+    c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.stroke();
+    const s = Math.max(10,canvas.width/90);
+    c.beginPath();
+    c.moveTo(b.x,b.y);
+    c.lineTo(b.x-Math.cos(ang-.55)*s,b.y-Math.sin(ang-.55)*s);
+    c.lineTo(b.x-Math.cos(ang+.55)*s,b.y-Math.sin(ang+.55)*s);
+    c.closePath(); c.fill();
+  }
+
+  function renderFlames(t){
+    const mode = fxMode.value;
+    if(!["flame","fire","flameDust","fireDust"].includes(mode) || Number(fxIntensity.value) <= 0) return;
+    const fireMode = mode === "flameDust" ? "flame" : mode === "fireDust" ? "fire" : mode;
+    const time = t * 0.001;
+    const intensity = Number(fxIntensity.value);
+    const count = fireMode === "fire" ? 28 : 16;
+    const baseH = fireMode === "fire" ? canvas.height * 0.24 : canvas.height * 0.14;
+
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.globalCompositeOperation = "lighter";
+
+    const glow = ctx.createLinearGradient(0, canvas.height, 0, canvas.height - baseH);
+    glow.addColorStop(0, fireMode === "fire" ? `rgba(255,70,0,${0.20*intensity})` : `rgba(255,120,30,${0.10*intensity})`);
+    glow.addColorStop(.55, fireMode === "fire" ? `rgba(255,180,40,${0.08*intensity})` : `rgba(255,180,40,${0.04*intensity})`);
+    glow.addColorStop(1, 'rgba(255,180,40,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, canvas.height - baseH, canvas.width, baseH);
+
+    for(let i=0;i<count;i++){
+      const seed = i * 37.17;
+      const x = ((i + 0.5) / count) * canvas.width + Math.sin(time*1.3 + seed) * (canvas.width / count) * 0.45;
+      const rise = ((time * (42 + (i%7)*7)) + seed*9) % baseH;
+      const y = canvas.height - rise;
+      const life = 1 - rise / baseH;
+      const flick = 0.6 + 0.4 * Math.sin(time*6 + seed);
+      const radius = (fireMode === "fire" ? 12 : 8) + (i%5) * 1.6;
+      const r = radius * (0.65 + life*0.9) * flick * (0.75 + intensity * 0.45);
+      const a = clamp((fireMode === "fire" ? 0.22 : 0.12) * intensity * life, 0, 0.65);
+      ctx.globalAlpha = a;
+      const g = ctx.createRadialGradient(x,y,0,x,y,r*4.8);
+      g.addColorStop(0,'rgba(255,248,210,.95)');
+      g.addColorStop(.18,'rgba(255,220,90,.90)');
+      g.addColorStop(.52,'rgba(255,110,20,.55)');
+      g.addColorStop(1,'rgba(255,70,10,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x,y,r*4.8,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function renderDustWind(t){
+    const mode = fxMode.value;
+    if((mode !== "flameDust" && mode !== "fireDust") || Number(fxIntensity.value) <= 0) return;
+    const time = t * 0.001;
+    const intensity = Number(fxIntensity.value);
+    const count = mode === "fireDust" ? 95 : 70;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.globalCompositeOperation = "source-over";
+    for(let i=0;i<count;i++){
+      const seed = i * 91.733;
+      const band = (Math.sin(seed) * .5 + .5);
+      const wind = canvas.width * (.18 + .18 * Math.sin(time*.55));
+      const x = ((seed * 47 + time * (135 + i%9*13) + wind) % (canvas.width + 220)) - 120;
+      const y = canvas.height * (.18 + band * .72) + Math.sin(time*2.1 + seed) * 18;
+      const gust = .55 + .45 * Math.sin(time*1.6 + seed*.13);
+      const len = (18 + (i%7)*7) * (1 + intensity*.65) * gust;
+      const size = (1.2 + (i%5)*.45) * (1 + intensity*.45);
+      const alpha = clamp((0.09 + (i%4)*0.018) * intensity * gust, 0, 0.30);
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = "rgba(206,186,145,.72)";
+      ctx.lineWidth = size;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.lineTo(x + len, y - len * .10);
+      ctx.stroke();
+      if(i % 3 === 0){
+        ctx.fillStyle = "rgba(170,146,104,.36)";
+        ctx.beginPath();
+        ctx.arc(x - len*.25, y + Math.sin(seed)*6, size*1.25, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = clamp(.10 * intensity, 0, .18);
+    const haze = ctx.createLinearGradient(0, canvas.height*.15, canvas.width, canvas.height*.85);
+    haze.addColorStop(0, "rgba(124,104,74,0)");
+    haze.addColorStop(.45, "rgba(157,132,91,.55)");
+    haze.addColorStop(1, "rgba(124,104,74,0)");
+    ctx.fillStyle = haze;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.restore();
+  }
+
+
+
+  function renderModernFX(t){
+    const mode = fxMode.value;
+    const intensity = Number(fxIntensity.value);
+    if(intensity <= 0 || !["neonPulse","lightRain","goldDust","aurora","digitalGlitch"].includes(mode)) return;
+    const time = t * 0.001;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+
+    if(mode === "neonPulse"){
+      ctx.globalCompositeOperation = "lighter";
+      const cx = canvas.width * .5;
+      const cy = canvas.height * .5;
+      const maxR = Math.hypot(canvas.width, canvas.height) * .62;
+      for(let i=0;i<5;i++){
+        const p = ((time*.22 + i/5) % 1);
+        const r = maxR * p;
+        const a = clamp((1-p) * .32 * intensity, 0, .55);
+        ctx.strokeStyle = i%2 ? `rgba(101,207,255,${a})` : `rgba(255,213,106,${a})`;
+        ctx.lineWidth = Math.max(2, canvas.width * .004) * (1 + p*1.6);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI*2);
+        ctx.stroke();
+      }
+      const g = ctx.createRadialGradient(cx,cy,0,cx,cy,maxR*.48);
+      g.addColorStop(0, `rgba(101,207,255,${.08*intensity})`);
+      g.addColorStop(.5, `rgba(255,213,106,${.05*intensity})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+    }
+
+    if(mode === "lightRain"){
+      ctx.globalCompositeOperation = "lighter";
+      const count = 58;
+      ctx.lineCap = "round";
+      for(let i=0;i<count;i++){
+        const seed = i*73.17;
+        const x = ((seed*3.1 + time*(90+i%7*12)) % (canvas.width+160)) - 80;
+        const y = ((seed*5.7 + time*(240+i%5*35)) % (canvas.height+220)) - 160;
+        const len = (26 + (i%8)*8) * (1 + intensity*.45);
+        const a = clamp((.08 + (i%4)*.018) * intensity, 0, .32);
+        ctx.strokeStyle = `rgba(120,220,255,${a})`;
+        ctx.lineWidth = 1.2 + (i%3)*.8;
+        ctx.beginPath();
+        ctx.moveTo(x,y);
+        ctx.lineTo(x-len*.35, y+len);
+        ctx.stroke();
+      }
+    }
+
+    if(mode === "goldDust"){
+      ctx.globalCompositeOperation = "lighter";
+      const count = 95;
+      for(let i=0;i<count;i++){
+        const seed = i*54.913;
+        const x = (Math.sin(seed*12.3 + time*.35)*.5+.5) * canvas.width;
+        const y = ((seed*9.1 - time*(28+i%6*7)) % (canvas.height+80));
+        const yy = y < 0 ? y + canvas.height + 80 : y;
+        const tw = .55 + .45*Math.sin(time*2.2+seed);
+        const r = (1.1 + (i%5)*.45) * (1 + intensity*.55) * tw;
+        const a = clamp((.08 + (i%4)*.025) * intensity * tw, 0, .42);
+        ctx.fillStyle = `rgba(255,213,106,${a})`;
+        ctx.beginPath(); ctx.arc(x,yy,r,0,Math.PI*2); ctx.fill();
+      }
+    }
+
+    if(mode === "aurora"){
+      ctx.globalCompositeOperation = "lighter";
+      for(let band=0; band<4; band++){
+        const yBase = canvas.height * (.18 + band*.14);
+        const amp = canvas.height * (.035 + band*.01);
+        const grad = ctx.createLinearGradient(0,yBase,canvas.width,yBase+amp*5);
+        grad.addColorStop(0, `rgba(101,207,255,0)`);
+        grad.addColorStop(.32, `rgba(101,207,255,${.055*intensity})`);
+        grad.addColorStop(.62, `rgba(255,213,106,${.038*intensity})`);
+        grad.addColorStop(1, `rgba(101,207,255,0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, yBase);
+        const steps = 18;
+        for(let i=0;i<=steps;i++){
+          const x = canvas.width * i/steps;
+          const y = yBase + Math.sin(i*.9 + time*(.55+band*.12) + band) * amp;
+          ctx.lineTo(x,y);
+        }
+        for(let i=steps;i>=0;i--){
+          const x = canvas.width * i/steps;
+          const y = yBase + amp*4.5 + Math.sin(i*.8 + time*(.45+band*.11) + band*2) * amp;
+          ctx.lineTo(x,y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    if(mode === "digitalGlitch"){
+      ctx.globalCompositeOperation = "source-over";
+      const rows = 18;
+      for(let i=0;i<rows;i++){
+        const seed = i*31.77;
+        const active = Math.sin(time*8 + seed) > .42;
+        if(!active) continue;
+        const y = Math.floor((i/rows)*canvas.height + Math.sin(seed+time)*8);
+        const h = Math.max(2, Math.floor(canvas.height * (.006 + (i%4)*.003)));
+        const x = Math.sin(seed*2.1 + time*11) * canvas.width*.05;
+        ctx.globalAlpha = clamp(.055 * intensity, 0, .16);
+        ctx.drawImage(canvas, 0, y, canvas.width, h, x, y, canvas.width, h);
+        ctx.fillStyle = i%2 ? `rgba(101,207,255,${.045*intensity})` : `rgba(255,213,106,${.04*intensity})`;
+        ctx.fillRect(0,y,canvas.width,h);
+      }
+      ctx.globalAlpha = clamp(.06*intensity, 0, .14);
+      for(let y=0; y<canvas.height; y+=6){
+        ctx.fillStyle = 'rgba(255,255,255,.45)';
+        ctx.fillRect(0,y,canvas.width,1);
+      }
+    }
+    ctx.restore();
+  }
+  function renderCurtain(t, sceneMs){
+    const inTimeline = timelineRunning || recording || previewRunning;
+    let p = 0;
+    if(inTimeline){
+      // В финальном ролике занавес стартует ближе к концу 10 секунд
+      // и обязан полностью закрыть картинку до последнего кадра.
+      const curtainDuration = FINAL_DURATION - CURTAIN_START;
+      p = clamp((sceneMs - CURTAIN_START) / curtainDuration, 0, 1);
+      if(p <= 0) return;
+    }else{
+      if(!curtainRunning) return;
+      const speedK = Number(curtainSpeed.value) || 1;
+      const duration = 1500 / speedK;
+      p = clamp((t - curtainStart) / duration, 0, 1);
+    }
+
+    const mode = curtainMode.value;
+    const eased = smooth01(p);
+    const base = {r:11, g:24, b:40};      // цвет с присланного примера
+    const light = {r:23, g:38, b:49};     // мягкий блик той же палитры
+    const dark = {r:8, g:15, b:24};
+
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    if(mode === "diagonalTop"){
+      // 1) Главная диагональная масса краски: идёт сверху-влево к низу-вправо.
+      const diag = canvas.width + canvas.height;
+      const cover = -canvas.height * .62 + diag * 1.34 * eased;
+      ctx.save();
+      ctx.translate(-canvas.width*.18, -canvas.height*.32);
+      ctx.rotate(deg(-23));
+      const fillGrad = ctx.createLinearGradient(0,0,canvas.width*1.55,0);
+      fillGrad.addColorStop(0, `rgba(${dark.r},${dark.g},${dark.b},1)`);
+      fillGrad.addColorStop(.45, `rgba(${base.r},${base.g},${base.b},1)`);
+      fillGrad.addColorStop(1, `rgba(${light.r},${light.g},${light.b},.98)`);
+      ctx.fillStyle = fillGrad;
+      ctx.globalAlpha = .98;
+      ctx.fillRect(-canvas.width, -canvas.height, cover + canvas.width*.75, canvas.height*3.2);
+      ctx.restore();
+
+      // 2) Живой край кисти — рваные диагональные мазки, чтобы не было ровной «шторки».
+      const strokes = 38;
+      const frontX = -canvas.width*.55 + canvas.width*1.95*eased;
+      for(let i=0;i<strokes;i++){
+        const seed = i * 19.137;
+        const y = -canvas.height*.35 + (i/(strokes-1)) * canvas.height*1.75;
+        const wave = Math.sin(seed + p*8) * canvas.height*.035;
+        const lag = (i%7) * canvas.width*.018 + Math.sin(seed*.7) * canvas.width*.02;
+        const x = frontX - lag + Math.sin(seed+p*5) * canvas.width*.035;
+        const len = canvas.width * (.34 + (i%5)*.035);
+        const size = canvas.height * (.035 + (i%6)*.006) * (mode === "diagonalTop" ? 1 : 1.2);
+        const a = clamp(.32 + p*.55, .28, .95);
+        const grad = ctx.createLinearGradient(x-len, y, x+len*.2, y+len*.32);
+        grad.addColorStop(0, `rgba(${base.r},${base.g},${base.b},0)`);
+        grad.addColorStop(.18, `rgba(${base.r},${base.g},${base.b},${a*.78})`);
+        grad.addColorStop(.58, `rgba(${light.r},${light.g},${light.b},${a})`);
+        grad.addColorStop(1, `rgba(${dark.r},${dark.g},${dark.b},${a})`);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = size;
+        ctx.beginPath();
+        ctx.moveTo(x - len, y + wave);
+        ctx.bezierCurveTo(x-len*.45, y+wave-canvas.height*.08, x+len*.08, y+wave+canvas.height*.07, x+len*.36, y+wave+canvas.height*.18);
+        ctx.stroke();
+      }
+
+      // 3) Щетина и небольшие прозрачные разрывы на передней кромке.
+      ctx.globalAlpha = clamp(.18 + p*.38, .18, .58);
+      for(let i=0;i<64;i++){
+        const seed = i*41.7;
+        const y = (seed*7.3 + p*canvas.height*.25) % (canvas.height*1.35) - canvas.height*.15;
+        const x = frontX - canvas.width*.15 + Math.sin(seed+p*9)*canvas.width*.09;
+        ctx.strokeStyle = i%3===0 ? `rgba(${dark.r},${dark.g},${dark.b},.72)` : `rgba(${light.r},${light.g},${light.b},.38)`;
+        ctx.lineWidth = 1 + (i%5);
+        ctx.beginPath();
+        ctx.moveTo(x - canvas.width*.22, y);
+        ctx.lineTo(x + canvas.width*.16, y + canvas.height*.11 + Math.sin(seed)*18);
+        ctx.stroke();
+      }
+
+      // 4) Верх-низ тоже закрываются широкими мазками — чтобы область точно не оставалась пустой.
+      if(p > .38){
+        const topAlpha = clamp((p-.38)/.42,0,.82);
+        ctx.globalAlpha = topAlpha;
+        ctx.fillStyle = `rgba(${base.r},${base.g},${base.b},1)`;
+        ctx.save();
+        ctx.rotate(deg(-8));
+        ctx.fillRect(-canvas.width*.1, -canvas.height*.35, canvas.width*1.4*eased, canvas.height*.36);
+        ctx.restore();
+      }
+      if(p > .52){
+        const bottomAlpha = clamp((p-.52)/.34,0,.9);
+        ctx.globalAlpha = bottomAlpha;
+        ctx.fillStyle = `rgba(${dark.r},${dark.g},${dark.b},1)`;
+        ctx.save();
+        ctx.rotate(deg(-10));
+        ctx.fillRect(-canvas.width*.22, canvas.height*.76, canvas.width*1.7*eased, canvas.height*.55);
+        ctx.restore();
+      }
+
+      // 5) Абсолютная гарантия: последние кадры становятся полностью темно-синими.
+      if(p > .86){
+        ctx.globalAlpha = clamp((p - .86) / .14, 0, 1);
+        ctx.fillStyle = `rgba(${base.r},${base.g},${base.b},1)`;
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+      }
+    }else if(mode === "splitVertical"){
+      const gap = canvas.width * .5 * (1 - eased);
+      const w = canvas.width * .52;
+      const gradL = ctx.createLinearGradient(0,0,w,0);
+      gradL.addColorStop(0, `rgba(${dark.r},${dark.g},${dark.b},1)`);
+      gradL.addColorStop(1, `rgba(${light.r},${light.g},${light.b},.98)`);
+      const gradR = ctx.createLinearGradient(canvas.width-w,0,canvas.width,0);
+      gradR.addColorStop(0, `rgba(${light.r},${light.g},${light.b},.98)`);
+      gradR.addColorStop(1, `rgba(${dark.r},${dark.g},${dark.b},1)`);
+      ctx.fillStyle = gradL;
+      ctx.fillRect(-gap,0,w,canvas.height);
+      ctx.fillStyle = gradR;
+      ctx.fillRect(canvas.width-w+gap,0,w,canvas.height);
+      ctx.globalAlpha = .22;
+      ctx.fillStyle = `rgba(${base.r},${base.g},${base.b},1)`;
+      ctx.fillRect(canvas.width*.5-gap-4,0,8,canvas.height);
+      ctx.fillRect(canvas.width*.5+gap-4,0,8,canvas.height);
+      if(p > .90){ ctx.globalAlpha = clamp((p-.90)/.10,0,1); ctx.fillRect(0,0,canvas.width,canvas.height); }
+    }else if(mode === "iris"){
+      ctx.fillStyle = `rgba(${base.r},${base.g},${base.b},1)`;
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.globalCompositeOperation = "destination-out";
+      const r = Math.hypot(canvas.width,canvas.height) * (1 - eased);
+      const cx = canvas.width*.5 + Math.sin(p*Math.PI*2)*canvas.width*.018;
+      const cy = canvas.height*.5 + Math.cos(p*Math.PI*2)*canvas.height*.018;
+      const g = ctx.createRadialGradient(cx,cy,Math.max(0,r*.72),cx,cy,Math.max(1,r));
+      g.addColorStop(0,'rgba(0,0,0,1)');
+      g.addColorStop(.76,'rgba(0,0,0,.92)');
+      g.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+    }else if(mode === "blinds"){
+      const strips = 12;
+      const stripH = canvas.height / strips;
+      for(let i=0;i<strips;i++){
+        const lag = (i%2)*.12;
+        const local = clamp((p-lag)/(1-lag),0,1);
+        const h = stripH * smooth01(local) * 1.08;
+        const grad = ctx.createLinearGradient(0,i*stripH,canvas.width,(i+1)*stripH);
+        grad.addColorStop(0, `rgba(${dark.r},${dark.g},${dark.b},1)`);
+        grad.addColorStop(.55, `rgba(${base.r},${base.g},${base.b},1)`);
+        grad.addColorStop(1, `rgba(${light.r},${light.g},${light.b},.92)`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0,i*stripH,canvas.width,h);
+      }
+      if(p > .92){ ctx.globalAlpha = clamp((p-.92)/.08,0,1); ctx.fillStyle = `rgba(${base.r},${base.g},${base.b},1)`; ctx.fillRect(0,0,canvas.width,canvas.height); }
+    }else if(mode === "pixelSweep"){
+      const cols = 18, rows = 10;
+      const cw = canvas.width / cols, ch = canvas.height / rows;
+      for(let y=0;y<rows;y++){
+        for(let x=0;x<cols;x++){
+          const order = (x + y*.9) / (cols + rows*.9);
+          const local = clamp((eased - order*.72) / .28, 0, 1);
+          if(local <= 0) continue;
+          ctx.globalAlpha = smooth01(local);
+          ctx.fillStyle = ((x+y)%3===0) ? `rgba(${light.r},${light.g},${light.b},1)` : `rgba(${base.r},${base.g},${base.b},1)`;
+          ctx.fillRect(x*cw-1,y*ch-1,cw+2,ch+2);
+        }
+      }
+      if(p > .86){ ctx.globalAlpha = clamp((p-.86)/.14,0,1); ctx.fillStyle = `rgba(${base.r},${base.g},${base.b},1)`; ctx.fillRect(0,0,canvas.width,canvas.height); }
+    }else if(mode === "waveInk"){
+      const front = canvas.height * (1.18*eased - .12);
+      ctx.fillStyle = `rgba(${base.r},${base.g},${base.b},1)`;
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.lineTo(canvas.width,0);
+      for(let i=canvas.width;i>=0;i-=canvas.width/28){
+        const y = front + Math.sin(i*.015 + p*8)*canvas.height*.055 + Math.sin(i*.033 - p*5)*canvas.height*.025;
+        ctx.lineTo(i,y);
+      }
+      ctx.lineTo(0,front);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = .26;
+      ctx.strokeStyle = `rgba(${light.r},${light.g},${light.b},1)`;
+      ctx.lineWidth = Math.max(2,canvas.height*.012);
+      ctx.beginPath();
+      for(let i=0;i<=28;i++){
+        const x = canvas.width*i/28;
+        const y = front + Math.sin(x*.015 + p*8)*canvas.height*.055;
+        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+      if(p > .88){ ctx.globalAlpha = clamp((p-.88)/.12,0,1); ctx.fillStyle = `rgba(${base.r},${base.g},${base.b},1)`; ctx.fillRect(0,0,canvas.width,canvas.height); }
+    }else{
+      const wide = mode === "wideBrush";
+      const front = -canvas.width * .28 + canvas.width * 1.72 * eased;
+      const strokes = wide ? 18 : 24;
+      const step = canvas.height / strokes;
+      for(let i=0;i<strokes;i++){
+        const y = (i + .45) * step + Math.sin(i*1.73 + p*5) * step * .25;
+        const lag = (i%5) * canvas.width * .028;
+        const wobble = Math.sin(i*2.4 + p*8) * canvas.width * .018;
+        const xEnd = front - lag + wobble;
+        const width = Math.max(step * (wide ? 3.45 : 2.65), canvas.height * (wide ? .18 : .13));
+        const grad = ctx.createLinearGradient(xEnd - canvas.width*.48, y, xEnd + canvas.width*.08, y);
+        grad.addColorStop(0, `rgba(${base.r},${base.g},${base.b},0)`);
+        grad.addColorStop(.18, `rgba(${base.r},${base.g},${base.b},.78)`);
+        grad.addColorStop(.55, `rgba(${light.r},${light.g},${light.b},.98)`);
+        grad.addColorStop(1, `rgba(${dark.r},${dark.g},${dark.b},1)`);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = width;
+        ctx.globalAlpha = .99;
+        ctx.beginPath();
+        ctx.moveTo(-canvas.width*.30, y + Math.sin(i)*22);
+        ctx.bezierCurveTo(canvas.width*.16, y - 55*Math.sin(i*.8+p), xEnd - canvas.width*.20, y + 70*Math.sin(i*1.17-p), xEnd, y);
+        ctx.stroke();
+      }
+      if(p > .72){
+        ctx.globalAlpha = clamp((p - .72) / .28, 0, 1);
+        ctx.fillStyle = `rgba(${base.r},${base.g},${base.b},1)`;
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+      }
+    }
+    ctx.restore();
+
+    if(!inTimeline && p >= 1){
+      curtainRunning = false;
+      if(!playing) cancelAnimationFrame(raf);
+    }
+  }
+
+  function render(t){
+    const sceneMs = (timelineRunning || recording || previewRunning) ? clamp(t - timelineStart, 0, FINAL_DURATION) : t;
+    lastTime = sceneMs;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle = "#050912";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    if(!imageReady) return;
+
+    const cam = getCamera(sceneMs);
+    ctx.save();
+    ctx.setTransform(cam.scale,0,0,cam.scale,cam.tx,cam.ty);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(srcCanvas,0,0);
+
+    // cheap healing pass to reduce visible seam where original part stayed behind
+    for(const p of parts){
+      ctx.globalAlpha = p.kind === "head" ? 0.74 : 0.82;
+      ctx.drawImage(p.heal,p.box.x,p.box.y);
+    }
+    ctx.globalAlpha = 1;
+
+    const time = sceneMs * .001 * Number(speed.value);
+    const amp = deg(Number(swing.value));
+    const bobPx = Number(bob.value);
+
+    for(const p of parts){
+      const typeMod = p.kind === "head" ? .52 : p.kind === "cloth" ? 1.1 : p.kind === "torso" ? .32 : 1;
+      const localSwing = Math.sin(time * (p.kind === "head" ? 1.08 : 1.38) + p.phase) * amp * typeMod;
+      const b = Math.sin(time * .92 + p.phase*1.7) * bobPx * (p.kind === "torso" ? .5 : 1);
+      const nx = -Math.sin(p.angle), ny = Math.cos(p.angle);
+      ctx.save();
+      ctx.translate(p.pivot.x + nx*b*.25, p.pivot.y + ny*b*.25);
+      ctx.rotate(localSwing);
+      ctx.translate(-p.pivot.x, -p.pivot.y);
+      ctx.drawImage(p.layer,p.box.x,p.box.y);
+      ctx.restore();
+    }
+    ctx.restore();
+    renderFlames(sceneMs);
+    renderDustWind(sceneMs);
+    renderModernFX(sceneMs);
+    renderGuides();
+    renderCurtain(t, sceneMs);
+  }
+
+  function draw(t, loop=true){
+    const target = 1000 / Number(fps.value || 30);
+    if(loop && t - lastDraw < target){ raf = requestAnimationFrame(draw); return; }
+    lastDraw = t;
+    render(t);
+    if(previewRunning && t - timelineStart >= FINAL_DURATION){
+      previewRunning = false;
+      timelineRunning = false;
+      showGuides = previewOldGuides;
+      playBtn.textContent = playing ? "Пауза" : "Старт";
+      previewBtn.textContent = "Повтор";
+      draw(performance.now(), false);
+      toast("Предпросмотр 10 секунд завершён.");
+      return;
+    }
+    if((playing || curtainRunning || previewRunning || recording) && loop) raf = requestAnimationFrame(draw);
+  }
+
+  function togglePlay(){
+    if(!imageReady){ toast("Сначала откройте картинку."); return; }
+    if(!parts.length && cameraMode.value === "off" && fxMode.value === "none"){
+      toast("Добавьте слой, камеру или эффект.");
+      return;
+    }
+    playing = !playing;
+    playBtn.textContent = playing ? "Пауза" : "Старт";
+    cancelAnimationFrame(raf);
+    if(playing){ lastDraw = 0; raf = requestAnimationFrame(draw); }
+    else draw(performance.now(), false);
+  }
+  playBtn.onclick = togglePlay;
+
+  function startFinalPreview(){
+    if(!imageReady){ toast("Сначала откройте картинку."); return; }
+    if(previewRunning){
+      previewRunning = false;
+      timelineRunning = false;
+      showGuides = previewOldGuides;
+      previewBtn.textContent = "Повтор";
+      cancelAnimationFrame(raf);
+      draw(performance.now(), false);
+      return;
+    }
+    previewOldGuides = showGuides;
+    showGuides = false;
+    previewRunning = true;
+    timelineRunning = true;
+    timelineStart = performance.now();
+    curtainRunning = false;
+    previewBtn.textContent = "Стоп";
+    cancelAnimationFrame(raf);
+    lastDraw = 0;
+    raf = requestAnimationFrame(draw);
+    toast("Показываю финальную 10-секундную анимацию: в конце кадр закроет синий занавес.");
+  }
+  previewBtn.onclick = startFinalPreview;
+
+  clearBtn.onclick = () => {
+    parts = [];
+    dragging = false;
+    dragStart = dragNow = null;
+    updateLabels(); renderPartList(); draw(performance.now(), false);
+    toast("Слои персонажа очищены.");
+  };
+
+  curtainBtn.onclick = () => {
+    if(!imageReady){ toast("Сначала откройте картинку."); return; }
+    curtainRunning = true;
+    curtainStart = performance.now();
+    cancelAnimationFrame(raf);
+    lastDraw = 0;
+    raf = requestAnimationFrame(draw);
+    toast("Занавес запущен.");
+  };
+
+  panelBtn.onclick = () => {
+    const ws = document.querySelector(".workspace");
+    const hidden = ws.classList.toggle("panel-hidden");
+    panelBtn.textContent = hidden ? "Настройки" : "Панель";
+    draw(performance.now(), false);
+  };
+
+  fullBtn.onclick = async () => {
+    try{
+      if(!document.fullscreenElement) await stage.requestFullscreen();
+      else await document.exitFullscreen();
+    }catch(e){ toast("Полноэкранный режим недоступен."); }
+  };
+
+  exportBtn.onclick = async () => {
+    if(!imageReady){ toast("Сначала откройте картинку."); return; }
+    if(!canvas.captureStream || !window.MediaRecorder){ toast("Запись видео поддерживается лучше всего в Chrome/Edge."); return; }
+    if(recording) return;
+    try{
+      recording = true;
+      const wasPlaying = playing;
+      const oldGuides = showGuides;
+      showGuides = false;
+      playing = true;
+      timelineRunning = true;
+      previewRunning = false;
+      curtainRunning = false;
+      timelineStart = performance.now();
+      playBtn.textContent = "Пауза";
+      const stream = canvas.captureStream(Number(fps.value || 30));
+      let mime = "video/webm;codecs=vp9";
+      if(!MediaRecorder.isTypeSupported(mime)) mime = "video/webm;codecs=vp8";
+      if(!MediaRecorder.isTypeSupported(mime)) mime = "video/webm";
+      const chunks = [];
+      const rec = new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6500000});
+      rec.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        const blob = new Blob(chunks,{type:"video/webm"});
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "living-character-lite-plus.webm";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        recording = false;
+        timelineRunning = false;
+        showGuides = oldGuides;
+        if(!wasPlaying){ playing = false; playBtn.textContent = "Старт"; cancelAnimationFrame(raf); }
+        draw(performance.now(), false);
+        toast("Видео 10 секунд сохранено.");
+      };
+      rec.start();
+      cancelAnimationFrame(raf);
+      lastDraw = 0;
+      raf = requestAnimationFrame(draw);
+      toast("Записываю финальные 10 секунд: синий занавес автоматически закроет кадр в конце.");
+      setTimeout(() => rec.stop(), 10200);
+    }catch(e){
+      recording = false;
+      toast("Не удалось записать видео.");
+    }
+  };
+
+
+  function init(){
+    updateLabels();
+    ctx.fillStyle = "#07111f";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+  }
+  init();
+})();
+</script>
+</body>
+</html>
